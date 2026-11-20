@@ -62,7 +62,7 @@ const placeName = (p: PlaceListItem) => p.name
  * Merges two places that are one business: choose which to keep, then for
  * each branch of the other, whether it's a new branch of the kept place or
  * the same as one of its existing branches (whose reviews, photos and saves
- * it then joins).
+ * it then joins, filling in whatever that branch is missing).
  */
 export function MergePlaceDialog({
   placeId,
@@ -236,7 +236,9 @@ export function MergePlaceDialog({
                   </FieldLegend>
                   <FieldDescription>
                     A new branch of {keep?.name}, or the same spot as one it
-                    already has (its reviews and photos join that branch).
+                    already has: its reviews and photos join that branch, and
+                    anything that branch is missing (pin, phone, hours) comes
+                    from this one.
                   </FieldDescription>
                   <FieldGroup>
                     {awayBranches.map((branch) => (
