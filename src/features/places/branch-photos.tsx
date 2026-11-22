@@ -1,3 +1,5 @@
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Add01Icon, Image01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useRef, useState } from "react"
@@ -46,12 +48,14 @@ import { undoable } from "@/lib/undoable"
 import { photoSize } from "@/lib/images"
 
 import { ApiErrorAlert } from "@/components/api-error-alert"
+import { DragHandle, SortableList } from "@/components/sortable-list"
 
 import {
   useBranchPhotos,
   useBranchShownMenus,
   usePhotoAction,
   useLookup,
+  useReorderPhotos,
   useSetPhotoDish,
   useUploadPhotos,
   type PhotoCategory,
@@ -69,6 +73,7 @@ export function BranchPhotos({ branchId }: { branchId: string }) {
   const menus = useBranchShownMenus(branchId)
   const dishes = (menus.data ?? []).flatMap((menu) => menu.items)
   const act = usePhotoAction(branchId)
+  const reorder = useReorderPhotos(branchId)
   const { hidden, hide, unhide } = useHidden()
 
   if (photos.isPending) {
@@ -140,99 +145,179 @@ export function BranchPhotos({ branchId }: { branchId: string }) {
       }
     )
 
+  const shown = photos.data.filter((photo) => !hidden.has(photo.id))
+
   return (
     <div className="flex flex-col gap-4">
-      <PhotoUploader branchId={branchId} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {photos.data
-          .filter((photo) => !hidden.has(photo.id))
-          .map((photo) => {
-            const busy = act.isPending && act.variables.photoId === photo.id
-            return (
-              <Card key={photo.id} size="sm">
-                <CardHeader>
-                  <CardDescription className="truncate">
-                    {photo.uploader.displayName}
-                  </CardDescription>
-                  <CardAction className="flex gap-1">
-                    {photo.isCover ? <Badge>Cover</Badge> : null}
-                    {photo.moderationStatus !== "approved" ? (
-                      <Badge
-                        variant={
-                          photo.moderationStatus === "rejected"
-                            ? "destructive"
-                            : "secondary"
-                        }
-                      >
-                        {STATUS_LABEL[photo.moderationStatus]}
-                      </Badge>
-                    ) : null}
-                  </CardAction>
-                </CardHeader>
-                <CardContent>
-                  <AspectRatio ratio={1}>
-                    {/* Shown while the photo loads, or if it never does. */}
-                    <Empty className="absolute inset-0 border">
-                      <EmptyMedia>
-                        <HugeiconsIcon
-                          aria-hidden="true"
-                          icon={Image01Icon}
-                          strokeWidth={2}
-                        />
-                      </EmptyMedia>
-                    </Empty>
-                    <img
-                      src={photoSize(photo.url, 600)}
-                      width={600}
-                      height={600}
-                      alt={`Photo by ${photo.uploader.displayName}`}
-                      loading="lazy"
-                      className="absolute inset-0 size-full rounded-lg object-cover"
-                    />
-                  </AspectRatio>
-                  {dishes.length > 0 ? (
-                    <DishPicker
-                      branchId={branchId}
-                      photo={photo}
-                      dishes={dishes}
-                    />
-                  ) : null}
-                </CardContent>
-                <CardFooter className="gap-2">
-                  {photo.moderationStatus === "approved" && !photo.isCover ? (
-                    <Button
-                      variant="secondary"
-                      className="flex-1"
-                      disabled={busy}
-                      onClick={() => run(photo.id, "cover", "Cover set")}
-                    >
-                      Make cover
-                    </Button>
-                  ) : null}
-                  {photo.moderationStatus !== "approved" ? (
-                    <Button
-                      variant="secondary"
-                      className="flex-1"
-                      disabled={busy}
-                      onClick={() => run(photo.id, "approve", "Approved")}
-                    >
-                      Approve
-                    </Button>
-                  ) : null}
-                  {photo.moderationStatus !== "rejected" ? (
-                    <Button
-                      variant="destructive"
-                      disabled={busy}
-                      onClick={() => remove(photo.id)}
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
-                </CardFooter>
-              </Card>
-            )
-          })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PhotoUploader branchId={branchId} />
+        {shown.length > 1 ? (
+          <p className="text-sm text-muted-foreground">
+            Drag photos to arrange them. Whatever's first is the cover.
+          </p>
+        ) : null}
       </div>
+      <SortableList
+        items={shown}
+        layout="grid"
+        nameOf={(photo) => `the photo by ${photo.uploader.displayName}`}
+        onReorder={(next) =>
+          reorder.mutate(
+            next.map((photo) => photo.id),
+            {
+              onSuccess: (result) => {
+                if (result.coverChanged)
+                  toast.add({ title: "New cover", type: "success" })
+              },
+              onError: (error) =>
+                toast.add({
+                  title: "That order didn't stick",
+                  description: error.message,
+                  type: "error",
+                }),
+            }
+          )
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((photo, index) => (
+            <SortablePhoto
+              key={photo.id}
+              branchId={branchId}
+              photo={photo}
+              position={index + 1}
+              dishes={dishes}
+              busy={act.isPending && act.variables.photoId === photo.id}
+              onRun={(action, done) => run(photo.id, action, done)}
+              onRemove={() => remove(photo.id)}
+            />
+          ))}
+        </div>
+      </SortableList>
+    </div>
+  )
+}
+
+/** One photo card: drag it by the photo or the grip to move it. */
+function SortablePhoto({
+  branchId,
+  photo,
+  position,
+  dishes,
+  busy,
+  onRun,
+  onRemove,
+}: {
+  branchId: string
+  photo: BranchPhoto
+  position: number
+  dishes: MenuItem[]
+  busy: boolean
+  onRun: (action: "cover" | "approve", done: string) => void
+  onRemove: () => void
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: photo.id })
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={isDragging ? "relative z-10 opacity-90 shadow-lg" : undefined}
+    >
+      <Card size="sm" className="h-full">
+        <CardHeader>
+          <CardDescription className="flex min-w-0 items-center gap-1">
+            <DragHandle
+              label={`Drag to move photo ${position}, by ${photo.uploader.displayName}`}
+              handleRef={setActivatorNodeRef}
+              attributes={attributes}
+              listeners={listeners}
+            />
+            <span className="truncate">{photo.uploader.displayName}</span>
+          </CardDescription>
+          <CardAction className="flex gap-1">
+            {photo.isCover ? <Badge>Cover</Badge> : null}
+            {photo.moderationStatus !== "approved" ? (
+              <Badge
+                variant={
+                  photo.moderationStatus === "rejected"
+                    ? "destructive"
+                    : "secondary"
+                }
+              >
+                {STATUS_LABEL[photo.moderationStatus]}
+              </Badge>
+            ) : null}
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {/* The photo itself can be grabbed too; the grip is for the keyboard. */}
+          <div
+            className="cursor-grab touch-none active:cursor-grabbing"
+            {...listeners}
+          >
+            <AspectRatio ratio={1}>
+              {/* Shown while the photo loads, or if it never does. */}
+              <Empty className="absolute inset-0 border">
+                <EmptyMedia>
+                  <HugeiconsIcon
+                    aria-hidden="true"
+                    icon={Image01Icon}
+                    strokeWidth={2}
+                  />
+                </EmptyMedia>
+              </Empty>
+              <img
+                src={photoSize(photo.url, 600)}
+                width={600}
+                height={600}
+                alt={`Photo by ${photo.uploader.displayName}`}
+                loading="lazy"
+                draggable={false}
+                className="absolute inset-0 size-full rounded-lg object-cover"
+              />
+            </AspectRatio>
+          </div>
+          {dishes.length > 0 ? (
+            <DishPicker branchId={branchId} photo={photo} dishes={dishes} />
+          ) : null}
+        </CardContent>
+        <CardFooter className="gap-2">
+          {photo.moderationStatus === "approved" && !photo.isCover ? (
+            <Button
+              variant="secondary"
+              className="flex-1"
+              disabled={busy}
+              onClick={() => onRun("cover", "Cover set")}
+            >
+              Make cover
+            </Button>
+          ) : null}
+          {photo.moderationStatus !== "approved" ? (
+            <Button
+              variant="secondary"
+              className="flex-1"
+              disabled={busy}
+              onClick={() => onRun("approve", "Approved")}
+            >
+              Approve
+            </Button>
+          ) : null}
+          {photo.moderationStatus !== "rejected" ? (
+            <Button variant="destructive" disabled={busy} onClick={onRemove}>
+              Remove
+            </Button>
+          ) : null}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

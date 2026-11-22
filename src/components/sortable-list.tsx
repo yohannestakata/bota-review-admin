@@ -12,6 +12,7 @@ import {
 } from "@dnd-kit/core"
 import {
   arrayMove,
+  rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
@@ -22,7 +23,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 
 /**
- * Drag-to-reorder for a vertical list. Rows call `useSortable({ id })` and
+ * Drag-to-reorder for a vertical list, or a grid (`layout="grid"`). Rows call `useSortable({ id })` and
  * render a <DragHandle>. Works with the mouse and the keyboard (Space to pick
  * up, arrows to move, Space to drop), and screen readers hear item names.
  * Wrap it around a <Table> or list; it adds no markup of its own besides a
@@ -32,11 +33,13 @@ export function SortableList<T extends { id: string }>({
   items,
   nameOf,
   onReorder,
+  layout = "list",
   children,
 }: {
   items: T[]
   nameOf: (item: T) => string
   onReorder: (next: T[]) => void
+  layout?: "list" | "grid"
   children: React.ReactNode
 }) {
   const sensors = useSensors(
@@ -51,7 +54,7 @@ export function SortableList<T extends { id: string }>({
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
     onDragOver: ({ active, over }) =>
-      over ? `${name(active.id)} is over ${name(over.id)}.` : `${name(active.id)} isn't over a row.`,
+      over ? `${name(active.id)} is over ${name(over.id)}.` : `${name(active.id)} isn't over anything.`,
     onDragEnd: ({ active, over }) =>
       over ? `${name(active.id)} dropped at ${name(over.id)}.` : `${name(active.id)} dropped.`,
     onDragCancel: ({ active }) => `Moving ${name(active.id)} was cancelled.`,
@@ -70,7 +73,10 @@ export function SortableList<T extends { id: string }>({
       onDragEnd={onDragEnd}
       accessibility={{ announcements }}
     >
-      <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        items={items.map((i) => i.id)}
+        strategy={layout === "grid" ? rectSortingStrategy : verticalListSortingStrategy}
+      >
         {children}
       </SortableContext>
     </DndContext>

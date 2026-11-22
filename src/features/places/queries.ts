@@ -295,6 +295,52 @@ export function usePhotoAction(branchId: string) {
   })
 }
 
+/**
+ * Drag-and-drop order for a branch's photos. Shows at once; a refused move
+ * snaps back. The first approved photo becomes the cover, here as on the API.
+ */
+export function useReorderPhotos(branchId: string) {
+  const api = useApi()
+  const invalidate = useInvalidateBranch()
+  const queryClient = useQueryClient()
+  const photosKey = [...branchKey(branchId), "photos"]
+  return useMutation({
+    mutationFn: async (photoIds: string[]) =>
+      (
+        await api<{ coverChanged: boolean }>(
+          `/admin/branches/${branchId}/photos/order`,
+          { method: "PATCH", body: { photoIds } }
+        )
+      ).data,
+    onMutate: async (photoIds) => {
+      await queryClient.cancelQueries({ queryKey: photosKey })
+      const before = queryClient.getQueryData<BranchPhoto[]>(photosKey)
+      if (before) {
+        const byId = new Map(before.map((p) => [p.id, p]))
+        const placed = new Set(photoIds)
+        const next = [
+          ...photoIds.map((id) => byId.get(id)).filter((p) => p !== undefined),
+          // Ones not in the list (say, a photo being removed) keep their place at the end.
+          ...before.filter((p) => !placed.has(p.id)),
+        ]
+        // The cover always shows first, as the API sends it.
+        const cover = next.find((p) => p.moderationStatus === "approved")
+        queryClient.setQueryData<BranchPhoto[]>(
+          photosKey,
+          (cover ? [cover, ...next.filter((p) => p !== cover)] : next).map(
+            (p) => ({ ...p, isCover: p.id === cover?.id })
+          )
+        )
+      }
+      return { before }
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.before) queryClient.setQueryData(photosKey, context.before)
+    },
+    onSettled: () => invalidate(branchId),
+  })
+}
+
 export function useMenuItemAction(branchId: string) {
   const api = useApi()
   const queryClient = useQueryClient()
