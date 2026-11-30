@@ -51,7 +51,7 @@ export type PhotoRow = {
   url: string
   width: number
   height: number
-  category: string
+  category: string | null
   createdAt: string
   branch: BranchRef
   uploader: Person

@@ -45,7 +45,9 @@ export function summary(item: InboxItem): string {
     case "reply":
       return item.data.body
     case "photo":
-      return `${item.data.category[0]?.toUpperCase() ?? ""}${item.data.category.slice(1)} photo`
+      return item.data.category
+        ? `${item.data.category[0]?.toUpperCase() ?? ""}${item.data.category.slice(1)} photo`
+        : "Unlabelled photo"
     case "submission": {
       const s = item.data
       if (s.type === "place_missing") {

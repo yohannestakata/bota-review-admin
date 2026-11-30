@@ -192,7 +192,7 @@ function PhotoDetail({ photo }: { photo: PhotoRow }) {
       <CardHeader>
         <CardTitle>{placeLabel(photo.branch)}</CardTitle>
         <CardDescription className="capitalize">
-          {photo.category} photo
+          {photo.category ? `${photo.category} photo` : "Unlabelled photo"}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

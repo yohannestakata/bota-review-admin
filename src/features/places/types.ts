@@ -75,7 +75,7 @@ export type BranchPhoto = {
   url: string
   width: number
   height: number
-  category: string
+  category: string | null
   moderationStatus: "pending" | "approved" | "rejected"
   isCover: boolean
   reviewId: string | null
