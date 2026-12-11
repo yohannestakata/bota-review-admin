@@ -49,6 +49,7 @@ import {
   useBranchIssues,
   useBranchPhotos,
   useBranchStatus,
+  usePlace,
 } from "./queries"
 import type { Branch } from "./types"
 
@@ -183,7 +184,15 @@ function StatusCard({
   onFix: (key: string, note?: string | null) => void
 }) {
   const status = useBranchStatus(branch.id)
+  const place = usePlace(branch.placeId)
   const [confirmArchive, setConfirmArchive] = useState(false)
+  // A place's status follows its locations, so archiving its last one
+  // archives the place too.
+  const lastLocation =
+    place.data !== undefined &&
+    !place.data.branches.some(
+      (b) => b.id !== branch.id && b.status !== "archived"
+    )
   const items = checklist(branch)
   const ready = items.every((i) => i.done)
 
@@ -311,6 +320,9 @@ function StatusCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Archive {branch.label}?</AlertDialogTitle>
             <AlertDialogDescription>
+              {lastLocation
+                ? `It's ${branch.place.name}'s only location, so the place is archived too. `
+                : ""}
               It disappears from the app and search. Reviews and photos are
               kept.
             </AlertDialogDescription>
