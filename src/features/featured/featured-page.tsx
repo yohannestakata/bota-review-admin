@@ -331,7 +331,7 @@ function NewPlacementDialog({ onClose }: { onClose: () => void }) {
             </ToggleGroup>
             <FieldDescription>
               {slot === "home"
-                ? "In everyone's For you on Home, 3rd or 8th, nearest people first. Two at most per list."
+                ? "First in everyone's For you on Home (a second one goes 8th), nearest people first. Two at most per list."
                 : "First in search when someone picks or types this cuisine (at most two places)."}
             </FieldDescription>
           </Field>
