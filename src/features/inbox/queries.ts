@@ -1,4 +1,9 @@
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import { useApi, type Api } from "@/lib/api"
 
@@ -266,6 +271,45 @@ export function useDecide() {
         )
       ).data
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: inboxKey }),
+  })
+}
+
+/** Links to a claim's licence photos or video; they last 30 minutes. */
+export function useClaimDocuments(claimId: string, enabled: boolean) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ["claim-documents", claimId],
+    queryFn: async () =>
+      (
+        await api<
+          {
+            kind: "licence" | "video"
+            contentType: string
+            bytes: number
+            url: string
+          }[]
+        >(`/admin/claims/${claimId}/documents`)
+      ).data,
+    enabled,
+    staleTime: 20 * 60 * 1000,
+    refetchInterval: 20 * 60 * 1000,
+  })
+}
+
+/** Checks the code a claimant read out on the call, or DMed from their page. */
+export function useConfirmClaimCode() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ claimId, code }: { claimId: string; code: string }) =>
+      (
+        await api(`/admin/claims/${claimId}/confirm-code`, {
+          method: "PATCH",
+          body: { code },
+        })
+      ).data,
+    // Right or wrong, the count or the tick changed.
     onSettled: () => queryClient.invalidateQueries({ queryKey: inboxKey }),
   })
 }

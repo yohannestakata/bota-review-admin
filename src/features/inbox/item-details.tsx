@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { photoSize } from "@/lib/images"
 import { TimeAgo } from "@/components/time-ago"
 import { LinkSquare02Icon, StarIcon } from "@hugeicons/core-free-icons"
@@ -20,11 +21,14 @@ import {
 } from "@/components/ui/item"
 import { FieldLegend, FieldSet } from "@/components/ui/field"
 import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 import { useLookup, useTaxonomy } from "@/features/places/queries"
 import type { TaxonRow } from "@/features/places/types"
 
 import { AttachChooser } from "./attach-chooser"
+import { useClaimDocuments, useConfirmClaimCode } from "./queries"
 import { HELD_LABEL, initials, placeLabel, SUBMISSION_LABEL } from "./format"
 import type {
   ClaimRow,
@@ -651,16 +655,194 @@ function SubmissionDetail({
 }
 
 const METHOD_LABEL: Record<ClaimRow["verificationMethod"], string> = {
-  business_email: "Business email",
-  social_media: "Social media",
-  phone_call: "Phone call",
-  manual_review: "Manual review",
+  phone_code: "Code, by calling the listed number",
+  social_dm: "Code, DMed from the business's page",
+  trade_licence: "Trade licence",
+  video: "Video",
+  business_email: "Business email (old)",
+  social_media: "Social media (old)",
+  phone_call: "Phone call (old)",
+  manual_review: "Manual review (old)",
+}
+
+const CODE_METHODS = new Set<ClaimRow["verificationMethod"]>([
+  "phone_code",
+  "social_dm",
+])
+const MAX_CODE_ATTEMPTS = 5
+
+/** Whether a claim can be verified yet: code claims need their code checked. */
+export function claimReadyToVerify(claim: ClaimRow) {
+  return !CODE_METHODS.has(claim.verificationMethod) || !!claim.codeConfirmedAt
+}
+
+/** Where a handle lives, to look the page over: @cafe on Instagram, say. */
+function profileUrl(platform: string | null, handle: string | null) {
+  if (!platform || !handle) return null
+  if (/^https?:\/\//.test(handle)) return handle
+  const name = handle.trim().replace(/^@/, "")
+  if (!/^[\w.]+$/.test(name)) return null
+  switch (platform) {
+    case "instagram":
+      return `https://www.instagram.com/${name}`
+    case "tiktok":
+      return `https://www.tiktok.com/@${name}`
+    case "telegram":
+      return `https://t.me/${name}`
+    case "facebook":
+      return `https://www.facebook.com/${name}`
+    default:
+      return null
+  }
+}
+
+/** Type the code you heard on the call, or read in the DM, to check it. */
+function CodeCheck({ claim }: { claim: ClaimRow }) {
+  const [code, setCode] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const confirm = useConfirmClaimCode()
+  if (claim.codeConfirmedAt) {
+    return (
+      <Row label="Code">
+        <span className="text-emerald-600 dark:text-emerald-400">
+          Matched <TimeAgo iso={claim.codeConfirmedAt} />. You can verify.
+        </span>
+      </Row>
+    )
+  }
+  const left = MAX_CODE_ATTEMPTS - claim.codeAttempts
+  if (left <= 0) {
+    return (
+      <Row label="Code">
+        <span className="text-destructive">
+          Five wrong codes. Reject this claim; they can claim again.
+        </span>
+      </Row>
+    )
+  }
+  return (
+    <Row label="Code">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(null)
+          confirm.mutate(
+            { claimId: claim.id, code },
+            {
+              onSuccess: () => setCode(""),
+              onError: (err) => setError(err.message),
+            }
+          )
+        }}
+      >
+        <div className="flex gap-2">
+          <Input
+            aria-label="Their code"
+            autoComplete="off"
+            className="w-36 font-mono tracking-widest"
+            inputMode="numeric"
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="000 000"
+            value={code}
+          />
+          <Button
+            disabled={confirm.isPending || code.replace(/\D/g, "").length < 6}
+            type="submit"
+            variant="outline"
+          >
+            Check code
+          </Button>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {error ??
+            `Only they know it; we never show it here. ${left} ${left === 1 ? "try" : "tries"} left.`}
+        </span>
+      </form>
+    </Row>
+  )
+}
+
+function ClaimDocuments({ claim }: { claim: ClaimRow }) {
+  const kept = claim.documents.length > 0 && !claim.documentsDeletedAt
+  const documents = useClaimDocuments(claim.id, kept)
+  if (claim.documents.length === 0) return null
+  const label = claim.verificationMethod === "video" ? "Video" : "Licence"
+  if (claim.documentsDeletedAt) {
+    return (
+      <Row label={label}>
+        <span className="text-muted-foreground">
+          Deleted once the claim was decided.
+        </span>
+      </Row>
+    )
+  }
+  return (
+    <Row label={label}>
+      {documents.isPending ? (
+        <span className="text-muted-foreground">Loading…</span>
+      ) : documents.isError ? (
+        <span className="text-destructive">Couldn't load it.</span>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {documents.data.map((doc, index) =>
+            doc.kind === "video" ? (
+              <video
+                className="max-h-96 w-full rounded-md bg-black"
+                controls
+                key={doc.url}
+                preload="metadata"
+                src={doc.url}
+              />
+            ) : (
+              <a href={doc.url} key={doc.url} rel="noreferrer" target="_blank">
+                <img
+                  alt={`Licence photo ${index + 1}`}
+                  className="max-h-96 rounded-md border"
+                  src={doc.url}
+                />
+              </a>
+            )
+          )}
+        </div>
+      )}
+    </Row>
+  )
+}
+
+/** What to look for, so every admin checks a claim the same way. */
+function ClaimGuidance({ claim }: { claim: ClaimRow }) {
+  const place = claim.branch.placeName ?? claim.branch.label ?? "this place"
+  const steps: Record<string, string> = {
+    phone_code: `Call the number above (it's the one on the listing). Ask whoever answers for the code they got from the Bota app, then type it in. If they don't know about the claim, reject it.`,
+    social_dm: `Open Bota's inbox on that platform and find a message from this page with a code in it, then type the code in. Check the page is really ${place}'s: its own name, posts and photos of the place, and followers.`,
+    trade_licence: `Check the business name and address on the licence match ${place}, and that it looks current. The licence number is in the evidence row if they gave it.`,
+    video: `It should be one take, starting at ${place}'s sign outside, going in, and ending somewhere only staff go. Reject anything that could have been filmed as a customer.`,
+  }
+  const text = steps[claim.verificationMethod]
+  if (!text) return null
+  return (
+    <Row label="How to check">
+      <span className="text-muted-foreground">{text}</span>
+    </Row>
+  )
 }
 
 function ClaimDetail({ claim }: { claim: ClaimRow }) {
   const platforms = useLookup("claim-platforms")
   const evidence = claim.verificationEvidence
   const isLink = evidence ? /^https?:\/\//.test(evidence) : false
+  const pageUrl =
+    claim.verificationMethod === "social_dm"
+      ? profileUrl(claim.verificationPlatform, evidence)
+      : null
+  const evidenceLabel =
+    claim.verificationMethod === "social_dm"
+      ? "Their page"
+      : claim.verificationMethod === "trade_licence"
+        ? "Licence number"
+        : "Evidence"
+  const href = pageUrl ?? (isLink ? evidence : null)
   return (
     <Card>
       <CardHeader>
@@ -681,12 +863,23 @@ function ClaimDetail({ claim }: { claim: ClaimRow }) {
             ? ` (${platforms.nameOf(claim.verificationPlatform)})`
             : ""}
         </Row>
+        {claim.verificationMethod === "phone_code" &&
+        claim.verificationPhone ? (
+          <Row label="Call">
+            <a
+              className="underline-offset-4 hover:underline"
+              href={`tel:${claim.verificationPhone.replace(/\s+/g, "")}`}
+            >
+              {claim.verificationPhone}
+            </a>
+          </Row>
+        ) : null}
         {evidence ? (
-          <Row label="Evidence">
-            {isLink ? (
+          <Row label={evidenceLabel}>
+            {href ? (
               <a
                 className="underline-offset-4 hover:underline"
-                href={evidence}
+                href={href}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -697,7 +890,13 @@ function ClaimDetail({ claim }: { claim: ClaimRow }) {
             )}
           </Row>
         ) : null}
-        {claim.branch.phone ? (
+        {CODE_METHODS.has(claim.verificationMethod) ? (
+          <CodeCheck claim={claim} />
+        ) : null}
+        <ClaimDocuments claim={claim} />
+        <ClaimGuidance claim={claim} />
+        {claim.branch.phone &&
+        claim.branch.phone !== claim.verificationPhone ? (
           <Row label="Listed phone">{claim.branch.phone}</Row>
         ) : null}
         {claim.note ? <Row label="Note">{claim.note}</Row> : null}

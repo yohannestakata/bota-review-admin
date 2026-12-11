@@ -52,6 +52,7 @@ const SOURCE_LABEL: Record<string, string> = {
   website: "its website",
   deliveraddis: "Deliver Addis",
   social: "a social channel",
+  ridefood: "RIDE Food",
   bota: "Bota",
   owner: "the owner",
 }

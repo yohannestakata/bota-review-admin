@@ -84,11 +84,28 @@ export type ClaimRow = {
   contactPhone: string
   contactEmail: string
   note: string | null
+  /** The last four are how claims are checked now; the rest are older. */
   verificationMethod:
-    "business_email" | "social_media" | "phone_call" | "manual_review"
+    | "business_email"
+    | "social_media"
+    | "phone_call"
+    | "manual_review"
+    | "phone_code"
+    | "social_dm"
+    | "trade_licence"
+    | "video"
   /** A claim platform's key (an editable list). */
   verificationPlatform: string | null
+  /** social_dm: the business's handle. trade_licence: the licence number. */
   verificationEvidence: string | null
+  /** phone_code: the listed number when they claimed, the one to call. */
+  verificationPhone: string | null
+  /** When an admin typed their code in and it matched. */
+  codeConfirmedAt: string | null
+  codeAttempts: number
+  /** Licence photos or the video, kept until the claim is decided. */
+  documents: { kind: "licence" | "video"; contentType: string; bytes: number }[]
+  documentsDeletedAt: string | null
   createdAt: string
   branch: BranchRef & { phone: string | null }
   claimant: {

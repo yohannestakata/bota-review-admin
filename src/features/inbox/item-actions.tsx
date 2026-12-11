@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea"
 
 import { useLookup } from "@/features/places/queries"
 import type { Decision } from "./queries"
+import { claimReadyToVerify } from "./item-details"
 import type { InboxItem } from "./types"
 
 type Labels = { approve: string; reject: string }
@@ -239,11 +240,19 @@ export function ItemActions({
       )}
 
       <Button
-        disabled={busy}
+        // A code claim can't be verified until its code matched.
+        disabled={
+          busy || (item.kind === "claim" && !claimReadyToVerify(item.data))
+        }
         onClick={() =>
           item.kind === "claim"
             ? setVerifyOpen(true)
             : onDecide({ action: "approve" })
+        }
+        title={
+          item.kind === "claim" && !claimReadyToVerify(item.data)
+            ? "Check their code first"
+            : undefined
         }
       >
         <HugeiconsIcon
