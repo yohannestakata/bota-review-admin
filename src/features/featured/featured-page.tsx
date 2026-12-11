@@ -89,7 +89,7 @@ const inputDate = (date: Date) => {
 }
 
 /**
- * Featured: places that pay to be shown first, on Home or at the top of a
+ * Featured: places that pay to be shown first, in For you or at the top of a
  * cuisine's search. The app always labels them "Featured".
  */
 export function FeaturedPage() {
@@ -115,8 +115,8 @@ export function FeaturedPage() {
         <CardHeader>
           <CardTitle>Featured</CardTitle>
           <CardDescription>
-            Places that pay to be shown first: a Featured rail on Home, or the
-            top of search for a cuisine. Always labelled “Featured” in the app.
+            Places that pay to be shown first: in For you on Home, or at the top
+            of search for a cuisine. Always labelled “Featured” in the app.
             Shown and opened count only while each ran, and leave out staff and
             test accounts.
           </CardDescription>
@@ -331,7 +331,7 @@ function NewPlacementDialog({ onClose }: { onClose: () => void }) {
             </ToggleGroup>
             <FieldDescription>
               {slot === "home"
-                ? "A Featured rail on everyone's Home."
+                ? "In everyone's For you on Home, 3rd or 8th, nearest people first. Two at most per list."
                 : "First in search when someone picks or types this cuisine (at most two places)."}
             </FieldDescription>
           </Field>
