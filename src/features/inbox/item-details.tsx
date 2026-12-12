@@ -190,19 +190,50 @@ function ReplyDetail({
   )
 }
 
-function PhotoDetail({ photo }: { photo: PhotoRow }) {
+function PhotoDetail({
+  photo,
+  reason,
+}: {
+  photo: PhotoRow
+  reason: InboxItem["reason"]
+}) {
+  const reported = reason === "reported"
+  const count = photo.reportCount ?? 0
   return (
     <Card>
       <CardHeader>
         <CardTitle>{placeLabel(photo.branch)}</CardTitle>
-        <CardDescription className="capitalize">
-          {photo.category ? `${photo.category} photo` : "Unlabelled photo"}
+        <CardDescription>
+          <span className="capitalize">
+            {photo.category ? `${photo.category} photo` : "Unlabelled photo"}
+          </span>
+          {reported
+            ? ` · Live, reported by ${count} ${count === 1 ? "person" : "people"}`
+            : null}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {reported ? (
+          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+            <p className="font-medium">
+              Keep leaves it up. Remove takes it off the place&apos;s page.
+            </p>
+            {photo.reportReasons?.length ? (
+              <ul className="mt-2 list-disc pl-5 text-muted-foreground">
+                {photo.reportReasons.map((why, i) => (
+                  <li key={i}>“{why}”</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-muted-foreground">No reason given.</p>
+            )}
+          </div>
+        ) : null}
         <img
           src={photoSize(photo.url, 1200)}
-          alt={`Photo by ${photo.uploader.displayName}, waiting for review`}
+          alt={`Photo by ${photo.uploader.displayName}, ${
+            reported ? "reported" : "waiting for review"
+          }`}
           width={photo.width}
           height={photo.height}
           className="max-h-[28rem] w-full rounded-md bg-muted object-contain"
@@ -928,7 +959,7 @@ export function ItemDetail({
     case "reply":
       return <ReplyDetail reply={item.data} reason={item.reason} />
     case "photo":
-      return <PhotoDetail photo={item.data} />
+      return <PhotoDetail photo={item.data} reason={item.reason} />
     case "submission":
       return (
         <SubmissionDetail

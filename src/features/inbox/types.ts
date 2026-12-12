@@ -55,6 +55,10 @@ export type PhotoRow = {
   createdAt: string
   branch: BranchRef
   uploader: Person
+  /** On a reported live photo: how many people reported it, and why. */
+  reportCount?: number
+  reportReasons?: string[]
+  lastReportedAt?: string
 }
 
 export type SubmissionType =

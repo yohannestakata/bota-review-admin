@@ -58,7 +58,9 @@ function labels(item: InboxItem): Labels {
         ? { approve: "Keep", reject: "Remove" }
         : { approve: "Approve", reject: "Reject" }
     case "photo":
-      return { approve: "Approve", reject: "Reject" }
+      return reported
+        ? { approve: "Keep", reject: "Remove" }
+        : { approve: "Approve", reject: "Reject" }
     case "submission":
       return { approve: "Apply", reject: "Dismiss" }
     case "claim":

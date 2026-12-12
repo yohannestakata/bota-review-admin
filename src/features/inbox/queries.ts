@@ -60,6 +60,10 @@ export function useInbox() {
         queryFn: () => list<PhotoRow>(api, "/admin/photos/pending"),
       },
       {
+        queryKey: [...inboxKey, "photos", "reported"],
+        queryFn: () => list<PhotoRow>(api, "/admin/photos/reported"),
+      },
+      {
         queryKey: [...inboxKey, "submissions"],
         queryFn: async () => {
           const res = await api<SubmissionRow[]>("/admin/submissions", {
@@ -86,6 +90,7 @@ export function useInbox() {
     replies,
     reportedReplies,
     photos,
+    reportedPhotos,
     submissions,
     claims,
   ] = results
@@ -137,6 +142,14 @@ export function useInbox() {
       reason: "new",
       createdAt: r.createdAt,
       data: r,
+    })
+  for (const p of reportedPhotos.data ?? [])
+    push({
+      kind: "photo",
+      key: `photo:${p.id}`,
+      reason: "reported",
+      createdAt: p.lastReportedAt ?? p.createdAt,
+      data: p,
     })
   for (const p of photos.data ?? [])
     push({
@@ -219,8 +232,11 @@ function endpoint(item: InboxItem, decision: Decision) {
             body: { rejectionReason: decision.reason },
           }
     case "photo":
+      // A reported live photo is kept (stays up) or removed.
       return {
-        path: `/admin/photos/${item.data.id}/${approve ? "approve" : "reject"}`,
+        path: `/admin/photos/${item.data.id}/${
+          approve ? (item.reason === "reported" ? "keep" : "approve") : "reject"
+        }`,
       }
     case "submission":
       return approve
