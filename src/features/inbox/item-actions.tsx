@@ -62,7 +62,10 @@ function labels(item: InboxItem): Labels {
         ? { approve: "Keep", reject: "Remove" }
         : { approve: "Approve", reject: "Reject" }
     case "submission":
-      return { approve: "Apply", reject: "Dismiss" }
+      // An owner's deal or event: approving puts it up.
+      return item.data.details?.offer
+        ? { approve: "Post it", reject: "Dismiss" }
+        : { approve: "Apply", reject: "Dismiss" }
     case "claim":
       return { approve: "Verify", reject: "Reject" }
   }

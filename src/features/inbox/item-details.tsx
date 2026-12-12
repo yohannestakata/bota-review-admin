@@ -349,6 +349,70 @@ type CorrectionDetails = {
   menu?: MenuItemTip[]
   reportedPhotoId?: string
   reportedPhotoUrl?: string
+  offer?: OfferTip
+}
+
+// An owner's deal or event, in the shape it's posted in (weekdays 0 = Sun).
+type OfferTip = {
+  kind: "deal" | "event"
+  title: string
+  details?: string | null
+  startsOn: string
+  endsOn?: string | null
+  startTime?: string | null
+  endTime?: string | null
+  weekdays?: number[] | null
+}
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+/** "Fri 19 Dec" */
+function offerDay(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+}
+
+/** The deal or event as the rows the editor checks before posting it. */
+function offerRows(offer: OfferTip) {
+  const rows: { label: string; lines: string[] }[] = [
+    { label: offer.kind === "deal" ? "Deal" : "Event", lines: [offer.title] },
+  ]
+  const repeats = Boolean(offer.weekdays?.length)
+  rows.push({
+    label: "Dates",
+    lines: [
+      offer.endsOn
+        ? `${offerDay(offer.startsOn)} to ${offerDay(offer.endsOn)}`
+        : offerDay(offer.startsOn),
+    ],
+  })
+  if (repeats) {
+    rows.push({
+      label: offer.kind === "deal" ? "Only on" : "Every",
+      lines: [
+        [1, 2, 3, 4, 5, 6, 0]
+          .filter((d) => offer.weekdays?.includes(d))
+          .map((d) => WEEKDAY[d])
+          .join(", "),
+      ],
+    })
+  }
+  if (offer.startTime) {
+    rows.push({
+      label: "Time",
+      lines: [
+        offer.endTime
+          ? `${offer.startTime}–${offer.endTime}`
+          : `From ${offer.startTime}`,
+      ],
+    })
+  }
+  if (offer.details) rows.push({ label: "Details", lines: [offer.details] })
+  return rows
 }
 
 // The details keys the rows below know how to show; anything else still
@@ -367,6 +431,7 @@ const SHOWN_KEYS = new Set([
   "photos",
   "reportedPhotoId",
   "reportedPhotoUrl",
+  "offer",
 ])
 
 function dish(item: MenuItemTip) {
@@ -453,6 +518,7 @@ function SubmissionDetail({
   const isCorrection = submission.type === "field_correction"
   const correction = details as CorrectionDetails
   const changeRows = isCorrection ? correctionRows(correction, taxon) : []
+  const offer = isCorrection ? correction.offer : undefined
   const otherChanges = isCorrection
     ? Object.fromEntries(
         Object.entries(details).filter(([key]) => !SHOWN_KEYS.has(key))
@@ -520,7 +586,23 @@ function SubmissionDetail({
               {submission.fieldName ? (
                 <Row label="Field">{submission.fieldName}</Row>
               ) : null}
-              {hasValue ? (
+              {offer ? (
+                <>
+                  {offerRows(offer).map((row) => (
+                    <Row key={row.label} label={row.label}>
+                      <span className="whitespace-pre-line">
+                        {row.lines.join("\n")}
+                      </span>
+                    </Row>
+                  ))}
+                  <p className="text-sm text-muted-foreground">
+                    Post it puts this on the place&apos;s page and in Deals,
+                    and tells people who saved it. Something off? Dismiss it
+                    with a reason, or post your own version from the place.
+                  </p>
+                </>
+              ) : null}
+              {hasValue && !offer ? (
                 <>
                   <Row label="Now">
                     {shown(submission.currentValue) ?? "Empty"}
