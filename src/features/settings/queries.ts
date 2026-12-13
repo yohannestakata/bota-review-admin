@@ -237,3 +237,50 @@ export function useSearchPhraseAction() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   })
 }
+
+/** A key for a tool (the assistant's helper); the key itself is never listed. */
+export type ApiKey = {
+  id: string
+  name: string
+  prefix: string
+  expiresAt: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
+  createdBy: string | null
+  requests: number
+}
+
+export function useApiKeys() {
+  const api = useApi()
+  return useQuery({
+    queryKey: ["api-keys"],
+    queryFn: async () => (await api<ApiKey[]>("/admin/api-keys")).data,
+  })
+}
+
+/** Makes a key; the response is the only time the key itself is shown. */
+export function useCreateApiKey() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { name: string; days: number }) =>
+      (
+        await api<{ id: string; key: string; expiresAt: string }>(
+          "/admin/api-keys",
+          { method: "POST", body }
+        )
+      ).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-keys"] }),
+  })
+}
+
+export function useRevokeApiKey() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await api(`/admin/api-keys/${id}/revoke`, { method: "PATCH" })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-keys"] }),
+  })
+}
