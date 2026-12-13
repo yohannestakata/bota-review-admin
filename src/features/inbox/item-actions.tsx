@@ -68,6 +68,9 @@ function labels(item: InboxItem): Labels {
         : { approve: "Apply", reject: "Dismiss" }
     case "claim":
       return { approve: "Verify", reject: "Reject" }
+    // Already on the page: a look afterwards.
+    case "offer":
+      return { approve: "Keep", reject: "Take down" }
   }
 }
 
@@ -94,7 +97,8 @@ export function ItemActions({
   const [note, setNote] = useState("")
   const needsReason = item.kind === "review" || item.kind === "reply"
   const reasons = useLookup("rejection-reasons").active
-  const needsNote = item.kind === "claim" || item.kind === "submission"
+  const needsNote =
+    item.kind === "claim" || item.kind === "submission" || item.kind === "offer"
 
   return (
     <div className="flex items-center gap-2">
@@ -160,12 +164,16 @@ export function ItemActions({
                 <DialogTitle>
                   {item.kind === "claim"
                     ? "Reject this claim"
-                    : "Dismiss this edit"}
+                    : item.kind === "offer"
+                      ? `Take down this ${item.data.kind}`
+                      : "Dismiss this edit"}
                 </DialogTitle>
                 <DialogDescription>
                   {item.kind === "claim"
                     ? "The person who asked will see this reason."
-                    : "Nothing changes on the place. The person who sent it will see your reason."}
+                    : item.kind === "offer"
+                      ? "It comes off the page and out of Deals at once. The owner gets a notification with your reason."
+                      : "Nothing changes on the place. The person who sent it will see your reason."}
                 </DialogDescription>
               </DialogHeader>
               <form
@@ -200,7 +208,9 @@ export function ItemActions({
                       placeholder={
                         item.kind === "claim"
                           ? undefined
-                          : "Already up to date…"
+                          : item.kind === "offer"
+                            ? "The price on it was wrong…"
+                            : "Already up to date…"
                       }
                       autoFocus
                     />

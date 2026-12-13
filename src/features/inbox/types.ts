@@ -120,8 +120,34 @@ export type ClaimRow = {
   }
 }
 
+/** An owner's deal or event, already on their page, for an editor's look. */
+export type OfferRow = {
+  id: string
+  branchId: string
+  placeName: string
+  branchLabel: string | null
+  branchSlug: string
+  kind: "deal" | "event"
+  title: string
+  details: string | null
+  startsOn: string
+  endsOn: string | null
+  startTime: string | null
+  endTime: string | null
+  /** 0 = Sunday. */
+  weekdays: number[] | null
+  /** New, changed since an editor kept it, or reported by guests. */
+  reason: "new" | "edited" | "reported"
+  reportCount: number
+  /** What reporters said, oldest first. */
+  reports: string[] | null
+  postedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 /** Why something is in the inbox. */
-export type InboxReason = "new" | "reported" | "spot-check"
+export type InboxReason = "new" | "reported" | "spot-check" | "edited"
 
 export type InboxItem =
   | {
@@ -158,6 +184,13 @@ export type InboxItem =
       reason: InboxReason
       createdAt: string
       data: ClaimRow
+    }
+  | {
+      kind: "offer"
+      key: string
+      reason: InboxReason
+      createdAt: string
+      data: OfferRow
     }
 
 export type InboxKind = InboxItem["kind"]

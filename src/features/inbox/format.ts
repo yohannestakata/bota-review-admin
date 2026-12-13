@@ -28,6 +28,7 @@ export const KIND_LABEL: Record<InboxItem["kind"], string> = {
   photo: "Photo",
   submission: "Edit",
   claim: "Claim",
+  offer: "Deal",
 }
 
 export const SUBMISSION_LABEL: Record<SubmissionType, string> = {
@@ -65,6 +66,8 @@ export function summary(item: InboxItem): string {
     }
     case "claim":
       return `${item.data.contactName}, ${item.data.contactRole}`
+    case "offer":
+      return `${item.data.kind === "deal" ? "Deal" : "Event"}: ${item.data.title}`
   }
 }
 
@@ -112,6 +115,10 @@ export function title(item: InboxItem): string {
         : placeLabel(item.data.branch)
     case "claim":
       return placeLabel(item.data.branch)
+    case "offer":
+      return item.data.branchLabel
+        ? `${item.data.placeName} · ${item.data.branchLabel}`
+        : item.data.placeName
     default:
       return placeLabel(item.data.branch)
   }

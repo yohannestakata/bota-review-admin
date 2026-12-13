@@ -9,6 +9,7 @@ import { useApi, type Api } from "@/lib/api"
 
 import type {
   ClaimRow,
+  OfferRow,
   InboxItem,
   PhotoRow,
   RejectionReason,
@@ -80,6 +81,10 @@ export function useInbox() {
         queryFn: () =>
           list<ClaimRow>(api, "/admin/claims", { status: "pending" }),
       },
+      {
+        queryKey: [...inboxKey, "offers"],
+        queryFn: () => list<OfferRow>(api, "/admin/offers/unchecked"),
+      },
     ],
   })
 
@@ -93,6 +98,7 @@ export function useInbox() {
     reportedPhotos,
     submissions,
     claims,
+    offers,
   ] = results
 
   const items: InboxItem[] = []
@@ -174,6 +180,15 @@ export function useInbox() {
       reason: "new",
       createdAt: c.createdAt,
       data: c,
+    })
+
+  for (const o of offers.data ?? [])
+    push({
+      kind: "offer",
+      key: `offer:${o.id}`,
+      reason: o.reason,
+      createdAt: o.updatedAt,
+      data: o,
     })
 
   // Reports first (something's wrong on a live page), then oldest first.
@@ -259,6 +274,14 @@ function endpoint(item: InboxItem, decision: Decision) {
         : {
             path: `/admin/claims/${item.data.id}/reject`,
             body: { rejectionReason: decision.note },
+          }
+    // Already live: keep it up, or take it down (the owner hears why).
+    case "offer":
+      return approve
+        ? { path: `/admin/offers/${item.data.id}/keep` }
+        : {
+            path: `/admin/offers/${item.data.id}/take-down`,
+            body: decision.note ? { reason: decision.note } : {},
           }
   }
 }

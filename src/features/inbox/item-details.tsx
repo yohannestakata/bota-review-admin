@@ -38,6 +38,7 @@ import type {
   ReplyRow,
   ReviewRow,
   SubmissionRow,
+  OfferRow,
 } from "./types"
 
 function Stars({ rating }: { rating: number }) {
@@ -596,9 +597,9 @@ function SubmissionDetail({
                     </Row>
                   ))}
                   <p className="text-sm text-muted-foreground">
-                    Post it puts this on the place&apos;s page and in Deals,
-                    and tells people who saved it. Something off? Dismiss it
-                    with a reason, or post your own version from the place.
+                    Post it puts this on the place&apos;s page and in Deals, and
+                    tells people who saved it. Something off? Dismiss it with a
+                    reason, or post your own version from the place.
                   </p>
                 </>
               ) : null}
@@ -1052,5 +1053,67 @@ export function ItemDetail({
       )
     case "claim":
       return <ClaimDetail claim={item.data} />
+    case "offer":
+      return <OfferDetail offer={item.data} />
   }
+}
+
+const OFFER_REASON: Record<OfferRow["reason"], string> = {
+  new: "New, already on the page",
+  edited: "Changed since it was kept",
+  reported: "Reported",
+}
+
+/** An owner's deal or event: live already, so the question is keep or take down. */
+function OfferDetail({ offer }: { offer: OfferRow }) {
+  const reported = offer.reason === "reported"
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          {offer.branchLabel
+            ? `${offer.placeName} · ${offer.branchLabel}`
+            : offer.placeName}
+        </CardTitle>
+        <CardDescription>
+          {reported
+            ? `Reported by ${offer.reportCount} ${offer.reportCount === 1 ? "person" : "people"}`
+            : OFFER_REASON[offer.reason]}
+          {" · "}
+          {offer.postedBy ? `posted by ${offer.postedBy}, ` : ""}
+          <TimeAgo iso={offer.updatedAt} />
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {reported && offer.reports?.length ? (
+          <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
+            {offer.reports.map((why, i) => (
+              <p key={i}>“{why}”</p>
+            ))}
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-3">
+          {offerRows(offer).map((row) => (
+            <Row key={row.label} label={row.label}>
+              <span className="whitespace-pre-line">
+                {row.lines.join("\n")}
+              </span>
+            </Row>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          The owner posted this straight to their page.{" "}
+          <a
+            className="underline underline-offset-4"
+            href={`https://botareview.et/places/${offer.branchSlug}`}
+            rel="noreferrer"
+            target="_blank"
+          >
+            See it live
+          </a>
+          . Keep leaves it up; Take down removes it and tells the owner why.
+        </p>
+      </CardContent>
+    </Card>
+  )
 }

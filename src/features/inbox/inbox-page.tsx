@@ -2,6 +2,7 @@ import { useNavigate } from "react-router"
 import { TimeAgo } from "@/components/time-ago"
 import {
   CheckmarkBadge01Icon,
+  DiscountTag01Icon,
   Edit02Icon,
   Flag02Icon,
   Image02Icon,
@@ -54,6 +55,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "photo", label: "Photos" },
   { value: "submission", label: "Edits" },
   { value: "claim", label: "Claims" },
+  { value: "offer", label: "Deals" },
 ]
 
 const KIND_ICON = {
@@ -62,6 +64,7 @@ const KIND_ICON = {
   photo: Image02Icon,
   submission: Edit02Icon,
   claim: CheckmarkBadge01Icon,
+  offer: DiscountTag01Icon,
 } as const
 
 const DONE_TOAST: Record<Decision["action"], string> = {
@@ -122,6 +125,7 @@ export function InboxPage() {
       photo: 0,
       submission: 0,
       claim: 0,
+      offer: 0,
     }
     for (const item of open) c[item.kind]++
     return c
