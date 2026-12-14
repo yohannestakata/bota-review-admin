@@ -16,6 +16,13 @@ export type Collection = {
   name: string
   description: string | null
   coverImageUrl: string | null
+  /** The top place's photo, used when there's no cover (automatic ones). */
+  autoCoverImageUrl: string | null
+  /** Set for a collection the backend fills every night; null if hand-picked. */
+  rule: string | null
+  /** Live places at the last refresh (automatic ones). */
+  placeCount: number | null
+  refreshedAt: string | null
   displayOrder: number
   status: ContentStatus
   branchCount: number
@@ -31,6 +38,9 @@ export type CollectionBranch = {
   placeName: string
   coverPhotoUrl: string | null
   neighborhood: Taxon | null
+  /** manual: added by an editor (a pin, in an automatic collection); auto:
+   *  picked by the nightly refresh; hidden: taken out of an automatic one. */
+  source: "manual" | "auto" | "hidden"
 }
 
 export type CollectionDetail = Collection & { branches: CollectionBranch[] }
@@ -111,6 +121,8 @@ export function useCollectionAction(id: string) {
         | { action: "archive" }
         | { action: "add"; branchId: string; displayOrder: number }
         | { action: "remove"; branchId: string }
+        | { action: "restore"; branchId: string }
+        | { action: "refresh" }
         | { action: "order"; branchIds: string[] }
     ) => {
       const base = `/admin/collections/${id}`
@@ -131,6 +143,12 @@ export function useCollectionAction(id: string) {
           })
         case "remove":
           return api(`${base}/branches/${input.branchId}`, { method: "DELETE" })
+        case "restore":
+          return api(`${base}/branches/${input.branchId}/restore`, {
+            method: "POST",
+          })
+        case "refresh":
+          return api(`${base}/refresh`, { method: "POST" })
         case "order":
           return api(`${base}/order`, {
             method: "PATCH",

@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router"
 import { ApiErrorAlert } from "@/components/api-error-alert"
 import { Pager } from "@/components/pager"
 import { StatusBadge } from "@/components/status-badge"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -98,9 +99,9 @@ export function CollectionsPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {collections.data?.rows.map((c) => (
             <Card key={c.id}>
-              {c.coverImageUrl ? (
+              {c.coverImageUrl || c.autoCoverImageUrl ? (
                 <img
-                  src={c.coverImageUrl}
+                  src={c.coverImageUrl ?? c.autoCoverImageUrl ?? undefined}
                   alt=""
                   width={1200}
                   height={675}
@@ -112,13 +113,21 @@ export function CollectionsPage() {
                 <CardTitle>{c.name}</CardTitle>
                 <CardDescription>{c.description}</CardDescription>
                 <CardDescription>
-                  {c.publishedBranchCount} live of {c.branchCount}
-                  {c.status !== "published" &&
-                  c.publishedBranchCount < MIN_PUBLISHED
-                    ? `, needs ${MIN_PUBLISHED - c.publishedBranchCount} more to publish`
-                    : ""}
+                  {c.rule
+                    ? `Fills itself every night. ${c.publishedBranchCount} live${
+                        c.publishedBranchCount < MIN_PUBLISHED
+                          ? `, shows in the app at ${MIN_PUBLISHED}`
+                          : ""
+                      }`
+                    : `${c.publishedBranchCount} live of ${c.branchCount}${
+                        c.status !== "published" &&
+                        c.publishedBranchCount < MIN_PUBLISHED
+                          ? `, needs ${MIN_PUBLISHED - c.publishedBranchCount} more to publish`
+                          : ""
+                      }`}
                 </CardDescription>
-                <CardAction>
+                <CardAction className="flex gap-1">
+                  {c.rule ? <Badge variant="secondary">Automatic</Badge> : null}
                   <StatusBadge status={c.status} />
                 </CardAction>
               </CardHeader>

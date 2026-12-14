@@ -15,6 +15,7 @@ import { ApiErrorAlert } from "@/components/api-error-alert"
 import { DragHandle, SortableList } from "@/components/sortable-list"
 import { UnsavedChanges } from "@/components/unsaved-changes"
 import { StatusBadge } from "@/components/status-badge"
+import { Badge } from "@/components/ui/badge"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,6 +74,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { useHidden } from "@/hooks/use-hidden"
 import { undoable } from "@/lib/undoable"
+import { ago } from "@/features/inbox/format"
 
 import { BranchAdder } from "./branch-adder"
 import {
@@ -124,10 +126,20 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
     description.trim() !== (collection.description ?? "") ||
     cover.trim() !== (collection.coverImageUrl ?? "")
   const coverOk = !cover.trim() || /^https:\/\/\S+$/.test(cover.trim())
+  const auto = collection.rule !== null
   const short = MIN_PUBLISHED - collection.publishedBranchCount
   const { hidden, hide, unhide } = useHidden()
-  const shown = collection.branches.filter((b) => !hidden.has(b.id))
-  const ids = shown.map((b) => b.id)
+  const shown = collection.branches.filter(
+    (b) => !hidden.has(b.id) && b.source !== "hidden"
+  )
+  // In an automatic collection: the editor's pins (in their order), then the
+  // nightly picks, then the places taken out.
+  const pinned = auto ? shown.filter((b) => b.source === "manual") : shown
+  const picked = auto ? shown.filter((b) => b.source === "auto") : []
+  const takenOut = collection.branches.filter((b) => b.source === "hidden")
+  const ids = collection.branches.map((b) => b.id)
+  const previewCover =
+    cover.trim() || (auto ? (collection.autoCoverImageUrl ?? "") : "")
 
   const onError = (error: Error) =>
     toast.add({
@@ -135,6 +147,27 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
       description: error.message,
       type: "error",
     })
+
+  const remove = (b: CollectionBranch) => {
+    hide(b.id)
+    undoable({
+      title: auto
+        ? "Kept out of the collection"
+        : "Removed from the collection",
+      description: b.placeName,
+      onUndo: () => unhide(b.id),
+      action: () =>
+        act.mutate(
+          { action: "remove", branchId: b.id },
+          {
+            onError: (error) => {
+              unhide(b.id)
+              onError(error)
+            },
+          }
+        ),
+    })
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-6">
@@ -155,9 +188,21 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
         <ItemContent>
           <ItemTitle>
             {collection.name}
+            {auto ? <Badge variant="secondary">Automatic</Badge> : null}
             <StatusBadge status={collection.status} />
           </ItemTitle>
-          {collection.status !== "published" && short > 0 ? (
+          {auto ? (
+            <ItemDescription>
+              Fills itself every night
+              {collection.refreshedAt
+                ? `, last ${ago(collection.refreshedAt)}`
+                : ""}
+              .{" "}
+              {short > 0
+                ? `Shows in the app once it has ${MIN_PUBLISHED} live places. It has ${collection.publishedBranchCount}.`
+                : `${collection.publishedBranchCount} live places.`}
+            </ItemDescription>
+          ) : collection.status !== "published" && short > 0 ? (
             <ItemDescription>
               Add {short} more live {short === 1 ? "place" : "places"} to
               publish.
@@ -165,6 +210,27 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
           ) : null}
         </ItemContent>
         <ItemActions>
+          {auto ? (
+            <Button
+              variant="outline"
+              disabled={act.isPending}
+              onClick={() =>
+                act.mutate(
+                  { action: "refresh" },
+                  {
+                    onSuccess: () =>
+                      toast.add({ title: "Refreshed", type: "success" }),
+                    onError,
+                  }
+                )
+              }
+            >
+              {act.isPending && act.variables.action === "refresh" ? (
+                <Spinner data-icon="inline-start" />
+              ) : null}
+              Refresh now
+            </Button>
+          ) : null}
           {collection.status === "published" ? (
             <Button
               variant="outline"
@@ -180,14 +246,17 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
             </Button>
           ) : (
             <Button
-              disabled={short > 0 || act.isPending}
+              disabled={(!auto && short > 0) || act.isPending}
               onClick={() =>
                 act.mutate(
                   { action: "publish" },
                   {
                     onSuccess: () =>
                       toast.add({
-                        title: "Live in the app",
+                        title:
+                          auto && short > 0
+                            ? `Switched on. It shows once it has ${MIN_PUBLISHED} places.`
+                            : "Live in the app",
                         type: "success",
                       }),
                     onError,
@@ -285,7 +354,9 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
                   onChange={(e) => setCover(e.target.value)}
                 />
                 <FieldDescription>
-                  Optional. A wide photo works best.
+                  {auto
+                    ? "Optional. Without one, it uses the top place's photo."
+                    : "Optional. A wide photo works best."}
                 </FieldDescription>
                 {!coverOk ? (
                   <FieldError>Use a link that starts with https://</FieldError>
@@ -302,9 +373,9 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
                     />
                   </EmptyMedia>
                 </Empty>
-                {cover.trim() && coverOk ? (
+                {previewCover && coverOk ? (
                   <img
-                    src={cover.trim()}
+                    src={previewCover}
                     alt=""
                     className="absolute inset-0 size-full object-cover"
                   />
@@ -332,9 +403,11 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
         <CardHeader>
           <CardTitle>Places</CardTitle>
           <CardDescription>
-            {collection.branches.length}{" "}
-            {collection.branches.length === 1 ? "place" : "places"},{" "}
-            {collection.publishedBranchCount} live. Shown in this order.
+            {auto
+              ? "Places you add are pinned: they stay, first, in your order. The rest are picked every night. Removing a place keeps it out for good, until you show it again."
+              : `${collection.branches.length} ${
+                  collection.branches.length === 1 ? "place" : "places"
+                }, ${collection.publishedBranchCount} live. Shown in this order.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -342,11 +415,15 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
             exclude={new Set(ids)}
             onAdd={(b) =>
               act.mutate(
-                { action: "add", branchId: b.id, displayOrder: ids.length },
+                {
+                  action: "add",
+                  branchId: b.id,
+                  displayOrder: pinned.length,
+                },
                 {
                   onSuccess: () =>
                     toast.add({
-                      title: "Added",
+                      title: auto ? "Pinned" : "Added",
                       description: b.place.name,
                       type: "success",
                     }),
@@ -355,8 +432,11 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
               )
             }
           />
+          {auto && pinned.length > 0 ? (
+            <ItemDescription>Pinned</ItemDescription>
+          ) : null}
           <SortableList
-            items={shown}
+            items={pinned}
             nameOf={(b) => b.placeName}
             onReorder={(next) =>
               act.mutate(
@@ -366,33 +446,100 @@ function CollectionEditor({ collection }: { collection: CollectionDetail }) {
             }
           >
             <ItemGroup>
-              {shown.map((b) => (
+              {pinned.map((b) => (
                 <SortablePlace
                   key={b.id}
                   branch={b}
                   removeDisabled={act.isPending}
-                  onRemove={() => {
-                    hide(b.id)
-                    undoable({
-                      title: "Removed from the collection",
-                      description: b.placeName,
-                      onUndo: () => unhide(b.id),
-                      action: () =>
-                        act.mutate(
-                          { action: "remove", branchId: b.id },
-                          {
-                            onError: (error) => {
-                              unhide(b.id)
-                              onError(error)
-                            },
-                          }
-                        ),
-                    })
-                  }}
+                  onRemove={() => remove(b)}
                 />
               ))}
             </ItemGroup>
           </SortableList>
+          {auto ? (
+            <>
+              <ItemDescription>
+                Picked automatically ({picked.length})
+              </ItemDescription>
+              {picked.length === 0 ? (
+                <ItemDescription>
+                  Nothing matches yet. As menus and places come in, the nightly
+                  refresh fills it.
+                </ItemDescription>
+              ) : (
+                <ItemGroup>
+                  {picked.map((b) => (
+                    <PlaceRow key={b.id} branch={b}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={act.isPending}
+                        onClick={() =>
+                          act.mutate(
+                            {
+                              action: "add",
+                              branchId: b.id,
+                              displayOrder: pinned.length,
+                            },
+                            {
+                              onSuccess: () =>
+                                toast.add({
+                                  title: "Pinned",
+                                  description: b.placeName,
+                                  type: "success",
+                                }),
+                              onError,
+                            }
+                          )
+                        }
+                      >
+                        Pin
+                      </Button>
+                      <RemoveButton
+                        name={b.placeName}
+                        disabled={act.isPending}
+                        onClick={() => remove(b)}
+                      />
+                    </PlaceRow>
+                  ))}
+                </ItemGroup>
+              )}
+              {takenOut.length > 0 ? (
+                <>
+                  <ItemDescription>
+                    Kept out ({takenOut.length})
+                  </ItemDescription>
+                  <ItemGroup>
+                    {takenOut.map((b) => (
+                      <PlaceRow key={b.id} branch={b}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={act.isPending}
+                          onClick={() =>
+                            act.mutate(
+                              { action: "restore", branchId: b.id },
+                              {
+                                onSuccess: () =>
+                                  toast.add({
+                                    title: "It can come back tonight",
+                                    description: b.placeName,
+                                    type: "success",
+                                  }),
+                                onError,
+                              }
+                            )
+                          }
+                        >
+                          Show again
+                        </Button>
+                      </PlaceRow>
+                    ))}
+                  </ItemGroup>
+                </>
+              ) : null}
+            </>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -472,57 +619,90 @@ function SortablePlace({
           attributes={attributes}
           listeners={listeners}
         />
-        {b.coverPhotoUrl ? (
-          <ItemMedia variant="image">
-            <img
-              src={photoSize(b.coverPhotoUrl, 80)}
-              alt=""
-              width={40}
-              height={40}
-              loading="lazy"
-            />
-          </ItemMedia>
-        ) : (
-          <ItemMedia variant="icon">
-            <HugeiconsIcon
-              aria-hidden="true"
-              icon={Image01Icon}
-              strokeWidth={2}
-            />
-          </ItemMedia>
-        )}
-        <ItemContent>
-          <ItemTitle>
-            <Link to={`/places/${b.placeId}?branch=${b.id}`}>
-              {b.placeName}
-            </Link>
-            {b.status !== "published" ? (
-              <StatusBadge status={b.status} />
-            ) : null}
-          </ItemTitle>
-          <ItemDescription>
-            {b.label}
-            {b.neighborhood && b.neighborhood.name !== b.label
-              ? `, ${b.neighborhood.name}`
-              : ""}
-          </ItemDescription>
-        </ItemContent>
+        <PlaceThumb branch={b} />
+        <PlaceText branch={b} />
         <ItemActions>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Remove ${b.placeName}`}
+          <RemoveButton
+            name={b.placeName}
             disabled={removeDisabled}
             onClick={onRemove}
-          >
-            <HugeiconsIcon
-              aria-hidden="true"
-              icon={Cancel01Icon}
-              strokeWidth={2}
-            />
-          </Button>
+          />
         </ItemActions>
       </Item>
     </div>
+  )
+}
+
+function PlaceThumb({ branch: b }: { branch: CollectionBranch }) {
+  return b.coverPhotoUrl ? (
+    <ItemMedia variant="image">
+      <img
+        src={photoSize(b.coverPhotoUrl, 80)}
+        alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+      />
+    </ItemMedia>
+  ) : (
+    <ItemMedia variant="icon">
+      <HugeiconsIcon aria-hidden="true" icon={Image01Icon} strokeWidth={2} />
+    </ItemMedia>
+  )
+}
+
+function PlaceText({ branch: b }: { branch: CollectionBranch }) {
+  return (
+    <ItemContent>
+      <ItemTitle>
+        <Link to={`/places/${b.placeId}?branch=${b.id}`}>{b.placeName}</Link>
+        {b.status !== "published" ? <StatusBadge status={b.status} /> : null}
+      </ItemTitle>
+      <ItemDescription>
+        {b.label}
+        {b.neighborhood && b.neighborhood.name !== b.label
+          ? `, ${b.neighborhood.name}`
+          : ""}
+      </ItemDescription>
+    </ItemContent>
+  )
+}
+
+/** A place the nightly refresh picked, or one kept out: not draggable. */
+function PlaceRow({
+  branch,
+  children,
+}: {
+  branch: CollectionBranch
+  children: React.ReactNode
+}) {
+  return (
+    <Item variant="outline" size="sm">
+      <PlaceThumb branch={branch} />
+      <PlaceText branch={branch} />
+      <ItemActions>{children}</ItemActions>
+    </Item>
+  )
+}
+
+function RemoveButton({
+  name,
+  disabled,
+  onClick,
+}: {
+  name: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`Remove ${name}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={2} />
+    </Button>
   )
 }
