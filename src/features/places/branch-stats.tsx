@@ -54,7 +54,7 @@ const LABEL: Record<StatKey, string> = {
   opened: "Opened the page",
   calls: "Called",
   directions: "Asked for directions",
-  menu: "Looked at the menu",
+  menu: "Opened the full menu",
   saves: "Saved",
   shares: "Shared",
 }
