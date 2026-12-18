@@ -136,6 +136,8 @@ export type OfferRow = {
   endTime: string | null
   /** 0 = Sunday. */
   weekdays: number[] | null
+  /** An event's poster, if it has one (newer API). */
+  posterUrl?: string | null
   /** New, changed since an editor kept it, or reported by guests. */
   reason: "new" | "edited" | "reported"
   reportCount: number

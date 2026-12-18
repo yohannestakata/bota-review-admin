@@ -1092,6 +1092,15 @@ function OfferDetail({ offer }: { offer: OfferRow }) {
             ))}
           </div>
         ) : null}
+        {offer.posterUrl ? (
+          <a href={offer.posterUrl} rel="noreferrer" target="_blank">
+            <img
+              alt={`${offer.title} poster`}
+              className="max-h-96 w-auto rounded-lg border object-contain"
+              src={photoSize(offer.posterUrl, 1280)}
+            />
+          </a>
+        ) : null}
         <div className="flex flex-col gap-3">
           {offerRows(offer).map((row) => (
             <Row key={row.label} label={row.label}>
