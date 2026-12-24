@@ -446,15 +446,17 @@ function ReviewsPerWeek({
         <CardTitle>Reviews a week, without the team</CardTitle>
         <CardDescription>The aim is 15 or more by 25 January.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-6">
-        {weeks.map(({ week, reviews }) => (
-          <div key={week}>
-            <p className="text-2xl font-semibold tabular-nums">{reviews}</p>
-            <p className="text-sm text-muted-foreground">
-              {showDay(week).replace(/^\S+ /, "")}
-            </p>
-          </div>
-        ))}
+      <CardContent>
+        <div className="flex flex-wrap gap-6">
+          {weeks.map(({ week, reviews }) => (
+            <div key={week}>
+              <p className="text-2xl font-semibold tabular-nums">{reviews}</p>
+              <p className="text-sm text-muted-foreground">
+                {showDay(week).replace(/^\S+ /, "")}
+              </p>
+            </div>
+          ))}
+        </div>
       </CardContent>
     </Card>
   )
@@ -496,6 +498,9 @@ function Candidates({ onPick }: { onPick: (review: Candidate) => void }) {
                 <span className="text-sm text-muted-foreground">
                   {review.rating}★ by {review.writerName}
                 </span>
+                {review.writerReachable ? null : (
+                  <Badge variant="outline">Can’t ask the writer yet</Badge>
+                )}
                 {review.missing.map((key) => (
                   <Badge key={key} variant="outline">
                     {MISSING[key]}
