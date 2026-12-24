@@ -56,6 +56,13 @@ export const router = createBrowserRouter([
                   })),
               },
               {
+                path: "friday-review",
+                lazy: () =>
+                  import("@/features/friday-note/friday-note-page").then(
+                    (m) => ({ Component: m.FridayNotePage })
+                  ),
+              },
+              {
                 path: "fix",
                 lazy: () =>
                   import("@/features/fix/fix-page").then((m) => ({

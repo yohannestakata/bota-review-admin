@@ -1,5 +1,6 @@
 import {
   BookOpen01Icon,
+  Calendar03Icon,
   ChartLineData01Icon,
   InboxIcon,
   Restaurant01Icon,
@@ -19,6 +20,7 @@ export const NAV = [
   { to: "/places", label: "Places", icon: Store01Icon },
   { to: "/sheet", label: "Sheet", icon: Table01Icon },
   { to: "/featured", label: "Featured", icon: StarIcon },
+  { to: "/friday-review", label: "Friday review", icon: Calendar03Icon },
   { to: "/fix", label: "Fix list", icon: Wrench01Icon },
   { to: "/needs-cuisine", label: "Needs cuisine", icon: Restaurant01Icon },
   { to: "/suggested-tags", label: "Suggested tags", icon: Tag01Icon },
