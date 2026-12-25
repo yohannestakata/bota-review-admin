@@ -74,12 +74,11 @@ export function MergeBranchDialog({
       ? [own, ...found]
       : found
 
-  const branches = (place.data?.branches ?? []).filter(
+  const branches = (picked ? (place.data?.branches ?? []) : []).filter(
     (b) => b.id !== branch.id && b.status !== "archived"
   )
-  const keep =
-    branches.find((b) => b.id === choice) ??
-    (branches.length === 1 ? branches[0] : undefined)
+  // Always picked by hand: a merge can't be undone.
+  const keep = branches.find((b) => b.id === choice)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -120,7 +119,15 @@ export function MergeBranchDialog({
                 items={options}
                 value={picked}
                 inputValue={q}
-                onInputValueChange={setQ}
+                onInputValueChange={(text, { reason }) => {
+                  setQ(text)
+                  // Typing a new name lets go of the place picked before, so
+                  // Merge never points somewhere the field doesn't say.
+                  if (reason === "input-change") {
+                    setPicked(null)
+                    setChoice(null)
+                  }
+                }}
                 onValueChange={(p: PlaceChoice | null) => {
                   setPicked(p)
                   setChoice(null)
@@ -179,7 +186,7 @@ export function MergeBranchDialog({
               </Select>
               {keep ? (
                 <FieldDescription>{keep.addressText}</FieldDescription>
-              ) : place.data && branches.length === 0 ? (
+              ) : picked && place.data && branches.length === 0 ? (
                 <FieldDescription>
                   {place.data.name} has no other branch. Search for another
                   place above.
