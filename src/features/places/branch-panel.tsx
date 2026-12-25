@@ -44,6 +44,7 @@ import { BranchOffers } from "./branch-offers"
 import { BranchPhotos } from "./branch-photos"
 import { BranchSimilar } from "./branch-similar"
 import { BranchStats } from "./branch-stats"
+import { MergeBranchDialog } from "./merge-branch-dialog"
 import {
   useBranch,
   useBranchIssues,
@@ -186,6 +187,7 @@ function StatusCard({
   const status = useBranchStatus(branch.id)
   const place = usePlace(branch.placeId)
   const [confirmArchive, setConfirmArchive] = useState(false)
+  const [merging, setMerging] = useState(false)
   // A place's status follows its locations, so archiving its last one
   // archives the place too.
   const lastLocation =
@@ -226,13 +228,22 @@ function StatusCard({
         <CardAction>
           <ButtonGroup>
             {branch.status !== "archived" ? (
-              <Button
-                variant="outline"
-                onClick={() => setConfirmArchive(true)}
-                disabled={status.isPending}
-              >
-                Archive
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setMerging(true)}
+                  disabled={status.isPending}
+                >
+                  Merge…
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirmArchive(true)}
+                  disabled={status.isPending}
+                >
+                  Archive
+                </Button>
+              </>
             ) : null}
             {live ? (
               <Button
@@ -313,6 +324,10 @@ function StatusCard({
             title="Couldn't change the status"
           />
         </CardContent>
+      ) : null}
+
+      {merging ? (
+        <MergeBranchDialog branch={branch} open onOpenChange={setMerging} />
       ) : null}
 
       <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>

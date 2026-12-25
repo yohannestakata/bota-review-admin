@@ -498,6 +498,33 @@ export function useMergePlace() {
   })
 }
 
+/**
+ * Folds a branch into another one, of this place or any other: reviews,
+ * photos, menus and saves move over, whatever the kept branch is missing is
+ * filled in, and the first is archived.
+ */
+export function useMergeBranch() {
+  const api = useApi()
+  const invalidate = useInvalidateBranch()
+  return useMutation({
+    mutationFn: async ({
+      branchId,
+      intoBranchId,
+    }: {
+      branchId: string
+      intoBranchId: string
+    }) =>
+      (
+        await api<Branch>(`/admin/branches/${branchId}/merge`, {
+          method: "POST",
+          body: { intoBranchId },
+        })
+      ).data,
+    onSuccess: (_kept, { branchId, intoBranchId }) =>
+      Promise.all([invalidate(branchId), invalidate(intoBranchId)]),
+  })
+}
+
 export function usePlaceSearch(q: string) {
   const api = useApi()
   return useQuery({
