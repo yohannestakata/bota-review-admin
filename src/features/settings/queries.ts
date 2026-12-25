@@ -48,6 +48,7 @@ export function useTaxonomyAction(kind: TaxonomyKind) {
             name?: string
             status?: "active" | "archived"
             category?: TagCategory
+            aliases?: string[]
           }
     ) => {
       if (input.action === "create") {
@@ -62,6 +63,7 @@ export function useTaxonomyAction(kind: TaxonomyKind) {
           name: input.name,
           status: input.status,
           category: input.category,
+          aliases: input.aliases,
         },
       })
     },

@@ -35,6 +35,8 @@ export type Taxon = { id: string; name: string; slug: string }
 export type TaxonRow = Taxon & {
   status: "active" | "archived"
   category?: string
+  /** Neighborhoods only: other names people use for it, in any spelling. */
+  aliases?: string[]
 }
 
 export type Branch = {

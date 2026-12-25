@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field } from "@/components/ui/field"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -45,6 +45,7 @@ import {
 } from "@/features/places/queries"
 import type { TaxonRow } from "@/features/places/types"
 
+import { otherNamesProblem, parseOtherNames } from "./area-names"
 import {
   useReorderLookup,
   useTaxonomyAction,
@@ -91,7 +92,7 @@ export function TaxonomyEditor() {
   const list = useTaxonomy(kind)
   const q = get("q").toLowerCase()
   const rows = (list.data ?? []).filter((row) =>
-    row.name.toLowerCase().includes(q)
+    [row.name, ...(row.aliases ?? [])].some((n) => n.toLowerCase().includes(q))
   )
   const act = useTaxonomyAction(kind)
   // Tag groups and photo categories have an order; the rest are A to Z.
@@ -240,6 +241,7 @@ export function TaxonomyEditor() {
                     <TaxonRowView
                       key={row.id}
                       row={row}
+                      all={list.data ?? []}
                       isTags={isTags}
                       kind={kind}
                       groupItems={groupItems}
@@ -257,6 +259,7 @@ export function TaxonomyEditor() {
 
 function TaxonRowView({
   row,
+  all,
   isTags,
   kind,
   groupItems,
@@ -264,6 +267,8 @@ function TaxonRowView({
   sortable,
 }: {
   row: TaxonRow
+  /** The whole list, to catch a name another neighborhood already has. */
+  all: TaxonRow[]
   isTags: boolean
   kind: TaxonomyKind
   /** The tag groups a tag can be moved to. */
@@ -284,6 +289,9 @@ function TaxonRowView({
   const act = useTaxonomyAction(kind)
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(row.name)
+  const isArea = kind === "neighborhoods"
+  const aliases = row.aliases ?? []
+  const [otherNames, setOtherNames] = useState("")
   const archived = row.status === "archived"
 
   const onError = (error: Error) =>
@@ -305,39 +313,84 @@ function TaxonRowView({
       <TableCell>
         {editing ? (
           <form
-            className="flex gap-2"
+            className={isArea ? "flex flex-col gap-4 py-2" : "flex gap-2"}
             onSubmit={(e) => {
               e.preventDefault()
+              const next = parseOtherNames(otherNames)
+              const problem = isArea ? otherNamesProblem(next, row, all) : null
+              if (problem) return onError(new Error(problem))
               act.mutate(
-                { action: "update", id: row.id, name: name.trim() },
+                {
+                  action: "update",
+                  id: row.id,
+                  name: name.trim(),
+                  ...(isArea ? { aliases: next } : {}),
+                },
                 { onSuccess: () => setEditing(false), onError }
               )
             }}
           >
-            <Input
-              aria-label="Name"
-              required
-              autoComplete="off"
-              className="w-56"
-              value={name}
-              maxLength={120}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
-            />
-            <Button type="submit" size="sm" disabled={act.isPending}>
-              Save
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setName(row.name)
-                setEditing(false)
-              }}
-            >
-              Cancel
-            </Button>
+            {isArea ? (
+              <>
+                <Field>
+                  <FieldLabel htmlFor={`${row.id}-name`}>Name</FieldLabel>
+                  <Input
+                    id={`${row.id}-name`}
+                    required
+                    autoComplete="off"
+                    className="max-w-md"
+                    value={name}
+                    maxLength={120}
+                    onChange={(e) => setName(e.target.value)}
+                    autoFocus
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`${row.id}-other-names`}>
+                    Also called
+                  </FieldLabel>
+                  <Input
+                    id={`${row.id}-other-names`}
+                    autoComplete="off"
+                    className="max-w-md"
+                    placeholder="e.g. 4 Kilo, አራት ኪሎ"
+                    value={otherNames}
+                    onChange={(e) => setOtherNames(e.target.value)}
+                  />
+                  <FieldDescription>
+                    Other names and spellings, separated by commas. A new place
+                    with any of these goes here.
+                  </FieldDescription>
+                </Field>
+              </>
+            ) : (
+              <Input
+                aria-label="Name"
+                required
+                autoComplete="off"
+                className="w-56"
+                value={name}
+                maxLength={120}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+              />
+            )}
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={act.isPending}>
+                Save
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setName(row.name)
+                  setEditing(false)
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
           </form>
         ) : (
           <span className="flex items-center gap-2">
@@ -350,6 +403,11 @@ function TaxonRowView({
               />
             ) : null}
             {row.name}
+            {aliases.length ? (
+              <span className="min-w-0 truncate text-muted-foreground">
+                {aliases.join(", ")}
+              </span>
+            ) : null}
             {archived ? <Badge variant="outline">Archived</Badge> : null}
           </span>
         )}
@@ -411,8 +469,16 @@ function TaxonRowView({
       <TableCell className="text-right">
         {editing ? null : (
           <div className="flex justify-end gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-              Rename
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setName(row.name)
+                setOtherNames(aliases.join(", "))
+                setEditing(true)
+              }}
+            >
+              {isArea ? "Edit" : "Rename"}
             </Button>
             <Button
               size="sm"
