@@ -310,7 +310,7 @@ function TaxonRowView({
       }}
       className={isDragging ? "relative z-10 bg-background" : undefined}
     >
-      <TableCell>
+      <TableCell className="whitespace-normal">
         {editing ? (
           <form
             className={isArea ? "flex flex-col gap-4 py-2" : "flex gap-2"}
@@ -393,7 +393,7 @@ function TaxonRowView({
             </div>
           </form>
         ) : (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2">
             {sortable ? (
               <DragHandle
                 label={`Drag to reorder ${row.name}`}
@@ -404,7 +404,7 @@ function TaxonRowView({
             ) : null}
             {row.name}
             {aliases.length ? (
-              <span className="min-w-0 truncate text-muted-foreground">
+              <span className="text-muted-foreground">
                 {aliases.join(", ")}
               </span>
             ) : null}
